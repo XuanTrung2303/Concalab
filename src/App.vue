@@ -257,10 +257,17 @@ const cats=computed(()=>['Tất cả',...new Set([...products.value].sort((a,b)=
 // SHUFFLE-BEGIN
 const fnv=t=>{let h=2166136261;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}   // băm ổn định: cùng mã sản phẩm + cùng "hạt giống" => cùng vị trí
 const seed=(()=>{try{let s=sessionStorage.getItem('cc-seed');if(!s){s=String(Math.random()).slice(2);sessionStorage.setItem('cc-seed',s)}return s}catch{return String(Math.random()).slice(2)}})()   // mỗi lượt truy cập một thứ tự mới
-// mục "Tất cả": sản phẩm đánh sao lên đầu, phần còn lại xáo trộn ngẫu nhiên (không theo ngày thêm)
-const mixAll=(list,sd)=>[...list].sort((a,b)=>(b.is_featured?1:0)-(a.is_featured?1:0)||fnv(sd+a.id)-fnv(sd+b.id))
+// Thứ tự hiển thị gồm 3 nhóm: 1) sản phẩm được xem nhiều nhất (ưu tiên cao nhất, cả khi có sao), 2) sản phẩm đánh sao, 3) còn lại
+const HOT_TOP=4,HOT_MIN=3   // tối đa HOT_TOP sản phẩm, mỗi sản phẩm phải có ít nhất HOT_MIN lượt xem trong 30 ngày gần nhất
+const hotOf=list=>new Set([...list].filter(p=>(p.hot_clicks||0)>=HOT_MIN).sort((a,b)=>b.hot_clicks-a.hot_clicks).slice(0,HOT_TOP).map(p=>p.id))
+const tierOf=(p,hot)=>hot.has(p.id)?0:(p.is_featured?1:2)
+const byClicks=(a,b,hot)=>tierOf(a,hot)===0&&tierOf(b,hot)===0?(b.hot_clicks-a.hot_clicks):0
+// mục "Tất cả": nhóm 1 theo lượt xem giảm dần, nhóm 2 và 3 xáo trộn ngẫu nhiên (không theo ngày thêm)
+const mixAll=(list,sd,hot)=>[...list].sort((a,b)=>tierOf(a,hot)-tierOf(b,hot)||byClicks(a,b,hot)||fnv(sd+a.id)-fnv(sd+b.id))
+// các danh mục: cùng thứ tự nhóm, trong cùng nhóm giữ thứ tự của máy chủ (mới thêm xếp trước)
+const byTier=(list,hot)=>[...list].sort((a,b)=>tierOf(a,hot)-tierOf(b,hot)||byClicks(a,b,hot))
 // SHUFFLE-END
-const shown=computed(()=>cat.value=='Tất cả'?mixAll(products.value,seed):products.value.filter(p=>p.category==cat.value))
+const shown=computed(()=>{const hot=hotOf(products.value);return cat.value=='Tất cả'?mixAll(products.value,seed,hot):byTier(products.value.filter(p=>p.category==cat.value),hot)})
 const chipWinEl=ref(null),thumb=ref({w:100,l:0}),cl=ref(false),cr=ref(false)
 // THUMB-BEGIN
 function thumbOf(o){   // độ dài (w) và vị trí (l) của thanh chỉ báo (%) theo vị trí cuộn của dải danh mục
@@ -385,7 +392,15 @@ function gGo(i){   // chuyển ảnh (vòng tròn), đồng thời cuộn dải 
 let gx=0   // vuốt ngang trên ảnh lớn để xem ảnh trước/sau
 const gts=e=>{gx=e.touches[0].clientX}
 const gte=e=>{const dx=e.changedTouches[0].clientX-gx;if(Math.abs(dx)>50)gGo(gIdx.value+(dx<0?1:-1))}
-const openP=p=>{cur.value={p,ci:0,q:1,gi:0};pd.value.showModal()}
+function track(id){   // ghi nhận 1 lượt xem; mỗi sản phẩm chỉ tính 1 lần trong một phiên truy cập, máy đang đăng nhập admin thì không tính
+  try{
+    if(localStorage.getItem('cc-at'))return
+    const seen=JSON.parse(sessionStorage.getItem('cc-seen')||'[]');if(seen.includes(id))return
+    seen.push(id);sessionStorage.setItem('cc-seen',JSON.stringify(seen))
+    fetch('/api/product',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id}),keepalive:true}).catch(()=>{})
+  }catch{}
+}
+const openP=p=>{cur.value={p,ci:0,q:1,gi:0};pd.value.showModal();track(p.id)}
 DOMPurify.addHook('afterSanitizeAttributes',n=>{if(n.tagName==='A'){n.setAttribute('target','_blank');n.setAttribute('rel','noopener noreferrer')}})
 const fixLists=h=>h.replace(/<ol>((?:(?!<\/ol>)[\s\S])*?)<\/ol>/g,(m,i)=>/data-list="bullet"/.test(i)?'<ul>'+i+'</ul>':m)   // Quill 2 dùng <ol> cho cả danh sách chấm
 const descCache={},dd=ref(null),descHtml=ref(''),descTitle=ref('')

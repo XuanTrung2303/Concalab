@@ -29,6 +29,9 @@ function socialBase(b){   // kiểm tra phần thông tin nhập tay của đơn
   return {v}
 }
 const cleanImgs=a=>{const im=Array.isArray(a)?a:[];return im.length<=10&&im.every(u=>typeof u==='string'&&/^https?:\/\//.test(u)&&u.length<=600)?im:null}   // tối đa 10 ảnh, chỉ nhận link http(s)
+const withClicks=async rows=>{   // gắn số lượt xem 30 ngày vào từng sản phẩm để chủ shop theo dõi
+  try{const {data}=await db().rpc('hot_products',{days:30});const m={};(data||[]).forEach(x=>{m[x.product_id]=Number(x.clicks)||0});return rows.map(p=>({...p,hot_clicks:m[p.id]||0}))}catch{return rows}
+}
 const E=(res,m,c=400)=>res.status(c).json({error:m})
 const slug=t=>String(t).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')
 export default async function handler(req,res){
@@ -56,7 +59,7 @@ export default async function handler(req,res){
         let qy=s.from('products').select('*,product_colors(name,hex,image_url,images,position)',{count:'exact'}).order('created_at',{ascending:false}).order('sort_order')
         if(kw)qy=qy.or(`name.ilike.*${kw}*,category.ilike.*${kw}*,slug.ilike.*${kw}*`)
         r=await qy.range(f,t)
-        return res.json({rows:r.data||[],total:r.count||0})}
+        return res.json({rows:await withClicks(r.data||[]),total:r.count||0})}
       case 'product.save':{
         const p=Object.fromEntries(PF.filter(k=>k in b.product).map(k=>[k,b.product[k]]))
         if('images' in p){const im=cleanImgs(p.images);if(!im)return E(res,'Mỗi sản phẩm tối đa 10 ảnh hợp lệ');p.images=im;p.image_url=im[0]||null}   // ảnh đầu tiên là ảnh bìa
@@ -113,7 +116,7 @@ export default async function handler(req,res){
         const n={};(pc.data||[]).forEach(x=>{n[x.category]=(n[x.category]||0)+1})
         return res.json({
           me:{email:user.email,name:user.user_metadata?.full_name||'',avatar_url:user.user_metadata?.avatar_url||''},
-          products:{rows:pr.data||[],total:pr.count||0},
+          products:{rows:await withClicks(pr.data||[]),total:pr.count||0},
           categories:(ct.data||[]).map(x=>({...x,count:n[x.name]||0}))})}
       case 'stats':{   // số liệu theo tháng, trang admin tự gộp thành quý và năm
         const {data,error}=await s.rpc('stats_monthly')

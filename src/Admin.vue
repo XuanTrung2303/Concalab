@@ -64,7 +64,7 @@
    <div class="grid">
     <div class="card pcard" v-for="p in products" :key="p.id">
      <img v-if="p.image_url" :src="p.image_url" class="pimg2" alt="" loading="lazy" decoding="async"><div v-else class="pimg2 ph">3D</div>
-     <div class="gr"><b>{{p.name}}<svg v-if="p.is_featured" class="fstar" viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-label="Sản phẩm nổi bật"><title>Sản phẩm nổi bật</title><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg></b><small>{{p.category}} · {{p.price_contact?'Giá liên hệ':vnd(p.price_vnd)}} · {{p.is_active?'Đang bán':'Đã ẩn'}}{{p.in_stock===false?' · Hết hàng':''}}</small></div>
+     <div class="gr"><b>{{p.name}}<svg v-if="p.is_featured" class="fstar" viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-label="Sản phẩm nổi bật"><title>Sản phẩm nổi bật</title><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg></b><small>{{p.category}} · {{p.price_contact?'Giá liên hệ':vnd(p.price_vnd)}} · {{p.is_active?'Đang bán':'Đã ẩn'}}{{p.in_stock===false?' · Hết hàng':''}} · {{p.hot_clicks||0}} lượt xem (30 ngày)</small></div>
      <div class="acts"><button class="btn s b-edit" @click="edit(p)">Sửa</button><button class="btn s b-del" @click="del=p;dd.showModal()">Xóa</button></div>
     </div>
    </div>
