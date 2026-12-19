@@ -115,9 +115,9 @@
    <p class="sub">Các yêu cầu báo giá khách gửi từ trang chủ.</p>
    <div class="grid st">
    <div class="card" v-for="q in quotes" :key="q.id">
-    <div class="hd"><b>{{q.customer_name}} · {{q.phone}}</b><select class="st" :style="{'--sc':SC[q.status]}" :value="q.status" :disabled="isLocked('quote',q)" @change="setS('quote.status',q,$event.target.value,$event)"><option v-for="(l,k) in QS" :key="k" :value="k" :style="{color:SC[k]}">{{l}}</option></select></div>
+    <div class="hd"><b>{{q.customer_name}}</b><select class="st" :style="{'--sc':SC[q.status]}" :value="q.status" :disabled="isLocked('quote',q)" @change="setS('quote.status',q,$event.target.value,$event)"><option v-for="(l,k) in QS" :key="k" :value="k" :style="{color:SC[k]}">{{l}}</option></select></div>
     <small v-if="isLocked('quote',q)">🔒 Đơn đã khóa, không thể đổi trạng thái</small>
-    <small>{{dt(q.created_at)}} · {{q.material}} × {{q.quantity}} · {{q.has_file?'Có file':'Chưa có file'}}</small><div class="pricerow" v-if="q.price_vnd"><b>Giá đơn hàng: {{vnd(q.price_vnd)}}</b><button v-if="PRICE_ST.includes(q.status)&&!isLocked('quote',q)" type="button" class="btn s o" @click="askPrice(q,null)">Sửa giá</button></div><span>{{q.description}}</span>
+    <small class="qcontact"><b>{{q.contact_method?QM[q.contact_method]:'SĐT / Zalo'}}:</b> <a :href="qHref(q)" target="_blank" rel="noopener noreferrer">{{q.contact_value||q.phone}}</a></small><small>{{dt(q.created_at)}} · {{q.material}} × {{q.quantity}} · {{q.has_file?'Có file':'Chưa có file'}}</small><div class="pricerow" v-if="q.price_vnd"><b>Giá đơn hàng: {{vnd(q.price_vnd)}}</b><button v-if="PRICE_ST.includes(q.status)&&!isLocked('quote',q)" type="button" class="btn s o" @click="askPrice(q,null)">Sửa giá</button></div><span>{{q.description}}</span>
     <div v-if="q.file_path"><button class="btn s o" @click="dlFile(q)">📎 Tải file đính kèm</button></div>
    </div>
    </div>
@@ -597,6 +597,12 @@ async function savePrice(){
   }catch(e){toast(e.message)}
   busy.value=false
 }
+const QM={facebook:'Facebook',instagram:'Instagram',email:'Email',zalo:'Zalo',phone:'Gọi trực tiếp'}
+const qHref=q=>{const v=q.contact_value||q.phone||'',m=q.contact_method   // bấm vào để mở link / gửi mail / gọi / mở Zalo
+  if(m==='facebook'||m==='instagram')return v
+  if(m==='email')return 'mailto:'+v
+  if(m==='zalo')return 'https://zalo.me/'+v.replace(/\D/g,'')
+  return 'tel:'+v}
 const dlFile=q=>run(async()=>{const j=await api('quote.file',{id:q.id});location.href=j.url})
 function pick(e,set,max){ // thu nhỏ ảnh ở trình duyệt rồi tải lên bucket products
   const file=e.target.files[0];if(!file)return
@@ -793,4 +799,5 @@ select.st option{background:var(--stage);font-weight:600}
 .ivnav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.92);color:#14222a;display:grid;place-items:center;cursor:pointer;padding:0;box-shadow:0 4px 14px rgba(0,0,0,.3)}
 .ivp{left:6px}.ivn{right:6px}
 .ivc{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);padding:3px 12px;border-radius:99px;background:rgba(0,0,0,.6);color:#fff;font-size:13px;font-weight:600}
+.qcontact a{color:var(--lc);overflow-wrap:anywhere}
 </style>

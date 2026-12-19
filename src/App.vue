@@ -77,7 +77,8 @@
   </div>
   <form @submit.prevent="submitQuote">
    <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
-   <div class="f2"><label>Họ tên<input name="n" required autocomplete="name"></label><label>SĐT / Zalo<input name="p" required autocomplete="tel"></label></div>
+   <div class="f2"><label>Họ tên<input name="n" required autocomplete="name"></label><label>Phương thức liên hệ<select v-model="qc.method" required><option value="" disabled>Chọn phương thức…</option><option v-for="(m,k) in CM" :key="k" :value="k">{{m.label}}</option></select></label></div>
+   <label v-if="qc.method">{{CM[qc.method].field}}<input v-model="qc.value" :type="CM[qc.method].type" :inputmode="CM[qc.method].mode" :placeholder="CM[qc.method].ph" :maxlength="CM[qc.method].max" required autocomplete="off" @input="qcInput"></label>
    <div class="f2"><label>Bạn đã có file 3D chưa?<select name="h"><option>Đã có file (sẽ gửi kèm)</option><option>Chưa có, cần thiết kế giúp</option></select></label>
    <label>Vật liệu<select name="m"><option>PLA</option><option>PETG</option><option>ABS / ASA</option><option>TPU</option><option>Chưa biết, cần tư vấn</option></select></label></div>
    <label>Số lượng<input name="q" type="number" min="1" value="1"></label>
@@ -487,7 +488,35 @@ async function putFile(url,file){
   const fd=new FormData();fd.append('cacheControl','3600');fd.append('',file)
   const r=await fetch(url,{method:'PUT',body:fd});if(!r.ok)throw new Error('upload')
 }
+// QC-BEGIN
+// phương thức liên hệ của form báo giá: Facebook/Instagram chỉ nhận link, Email chỉ nhận email, Zalo/Gọi trực tiếp chỉ nhận số điện thoại
+const CM={
+  facebook:{label:'Facebook',field:'Link Facebook của bạn',type:'text',mode:'url',ph:'https://facebook.com/ten-cua-ban',max:300,kind:'link',hosts:['facebook.com','fb.com','fb.me','m.me','messenger.com']},
+  instagram:{label:'Instagram',field:'Link Instagram của bạn',type:'text',mode:'url',ph:'https://instagram.com/ten-cua-ban',max:300,kind:'link',hosts:['instagram.com','instagr.am']},
+  email:{label:'Email',field:'Email của bạn',type:'email',mode:'email',ph:'ban@example.com',max:120,kind:'email'},
+  zalo:{label:'Zalo',field:'Số điện thoại Zalo',type:'tel',mode:'tel',ph:'0912345678',max:13,kind:'phone'},
+  phone:{label:'Gọi trực tiếp',field:'Số điện thoại liên hệ',type:'tel',mode:'tel',ph:'0912345678',max:13,kind:'phone'}
+}
+const PHONE_RE=/^(0|\+84)(3|5|7|8|9)\d{8}$/
+function checkContact(method,raw){   // trả {ok:true,value} hoặc {ok:false,msg}
+  const m=CM[method],v=String(raw==null?'':raw).trim()
+  if(!m)return {ok:false,msg:'Vui lòng chọn phương thức liên hệ.'}
+  if(!v)return {ok:false,msg:'Vui lòng điền thông tin liên hệ.'}
+  if(m.kind==='phone'){const p=v.replace(/[\s.\-]/g,'');return PHONE_RE.test(p)?{ok:true,value:p}:{ok:false,msg:'Số điện thoại không hợp lệ (ví dụ 0912345678).'}}
+  if(m.kind==='email')return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)?{ok:true,value:v}:{ok:false,msg:'Email không hợp lệ.'}
+  try{   // link: tự thêm https:// nếu khách quên, và phải đúng mạng xã hội đã chọn
+    const u=new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(v)?v:'https://'+v),h=u.hostname.toLowerCase().replace(/^www\./,'')
+    if(!/^https?:$/.test(u.protocol)||!m.hosts.some(d=>h===d||h.endsWith('.'+d)))throw 0
+    return {ok:true,value:u.href}
+  }catch{return {ok:false,msg:'Link '+m.label+' không hợp lệ (ví dụ '+m.ph+').'}}
+}
+// QC-END
+const qc=reactive({method:'',value:''})
+watch(()=>qc.method,()=>{qc.value=''})   // đổi phương thức thì xóa ô đã nhập
+const qcInput=()=>{if(CM[qc.method]&&CM[qc.method].kind==='phone')qc.value=qc.value.replace(/[^\d+]/g,'').replace(/(?!^)\+/g,'')}   // số điện thoại chỉ nhận chữ số (và dấu + ở đầu)
 async function submitQuote(e){
+  const cc=checkContact(qc.method,qc.value)
+  if(!cc.ok){quoteMsg.value=cc.msg;return}
   const d=Object.fromEntries(new FormData(e.target));busy.value=true;quoteMsg.value=''
   const file=d.f&&d.f.size?d.f:null
   const ext=file?file.name.split('.').pop().toLowerCase():''
@@ -496,14 +525,14 @@ async function submitQuote(e){
   }
   let sent=false
   try{
-    const j=await post('/api/quote',{name:d.n,phone:d.p,has_file:!!file,file_name:file?file.name:'',file_size:file?file.size:0,material:d.m,quantity:+d.q,description:d.d,hp:d.website})
+    const j=await post('/api/quote',{name:d.n,contact_method:qc.method,contact_value:cc.value,has_file:!!file,file_name:file?file.name:'',file_size:file?file.size:0,material:d.m,quantity:+d.q,description:d.d,hp:d.website})
     sent=true
     if(j.upload){quoteMsg.value='Đang tải file lên…';await putFile(j.upload.url,file)}
-    quoteMsg.value='Đã gửi yêu cầu! Shop sẽ báo giá trong ngày.';e.target.reset()
+    quoteMsg.value='Đã gửi yêu cầu! Shop sẽ báo giá trong ngày.';e.target.reset();qc.method=''
   }catch(err){
-    if(sent){quoteMsg.value='Đã nhận yêu cầu nhưng tải file thất bại. Bạn gửi file qua Zalo '+ZALO+' giúp shop nhé.';e.target.reset()}
+    if(sent){quoteMsg.value='Đã nhận yêu cầu nhưng tải file thất bại. Bạn gửi file qua Zalo '+ZALO+' giúp shop nhé.';e.target.reset();qc.method=''}
     else{
-      const t=`Yêu cầu in 3D:\nTên: ${d.n}\nSĐT: ${d.p}\nFile: ${file?file.name+' (gửi kèm qua Zalo)':d.h}\nVật liệu: ${d.m}\nSố lượng: ${d.q}\nMô tả: ${d.d}`
+      const t=`Yêu cầu in 3D:\nTên: ${d.n}\nLiên hệ (${CM[qc.method].label}): ${cc.value}\nFile: ${file?file.name+' (gửi kèm qua Zalo)':d.h}\nVật liệu: ${d.m}\nSố lượng: ${d.q}\nMô tả: ${d.d}`
       try{await navigator.clipboard.writeText(t)}catch{}
       quoteMsg.value=err.message+'. Nội dung đã được sao chép, bạn dán vào Zalo '+ZALO+' để nhận báo giá.'
     }

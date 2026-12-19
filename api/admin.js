@@ -142,10 +142,15 @@ export default async function handler(req,res){
         await s.from('orders').update({status:b.status}).eq('id',b.id);return res.json({})}
       case 'quotes':{
         const [f,t]=rng(b)
-        let qy=s.from('quote_requests').select('*',{count:'exact'}).order('created_at',{ascending:false})
+        const mkq=()=>s.from('quote_requests').select('*',{count:'exact'}).order('created_at',{ascending:false})   // tạo truy vấn mới mỗi lần (bộ lọc cộng dồn nếu dùng lại)
+        let qy=mkq()
         if(kw){
           const ph=/^0\d{8,10}$/.test(kw)?`,phone.ilike.*84${kw.slice(1)}*`:''
-          qy=qy.or(`customer_name.ilike.*${kw}*,phone.ilike.*${kw}*,description.ilike.*${kw}*,material.ilike.*${kw}*${ph}`)
+          const base=`customer_name.ilike.*${kw}*,phone.ilike.*${kw}*,description.ilike.*${kw}*,material.ilike.*${kw}*${ph}`
+          const withNew=qy.or(base+`,contact_value.ilike.*${kw}*`).range(f,t)
+          r=await withNew
+          if(r.error)r=await mkq().or(base).range(f,t)   // chưa chạy file SQL 022: tìm như cũ
+          return res.json({rows:r.data||[],total:r.count||0})
         }
         r=await qy.range(f,t)
         return res.json({rows:r.data||[],total:r.count||0})}
