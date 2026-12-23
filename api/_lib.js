@@ -11,10 +11,24 @@ export function limited(req,max=5,win=600000,bucket=''){   // bucket: mỗi nhó
 }
 export function body(req){try{return typeof req.body==='string'?JSON.parse(req.body):req.body||{}}catch{return {}}}
 export const safeEq=(a,b)=>{a=Buffer.from(String(a));b=Buffer.from(String(b));return a.length===b.length&&timingSafeEqual(a,b)}
-export async function notify(text){
-  const t=process.env.TELEGRAM_BOT_TOKEN,c=process.env.TELEGRAM_CHAT_ID;if(!t||!c)return
-  try{await fetch(`https://api.telegram.org/bot${t}/sendMessage`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:c,text})})}catch{}
+// gửi 1 tin tới mọi kênh đã cấu hình (Telegram và/hoặc Zalo Bot). Một kênh lỗi hoặc chậm không làm hỏng đơn hàng, mỗi kênh chờ tối đa 5 giây
+async function post(url,payload,label){
+  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),5000)
+  try{
+    const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:ac.signal})
+    const j=await r.json().catch(()=>({}))
+    if(!r.ok||j.ok===false)console.error('[notify:'+label+'] lỗi',r.status,JSON.stringify(j).slice(0,300))   // xem trong Vercel > Logs
+  }catch(e){console.error('[notify:'+label+'] không gửi được:',e&&e.message)}
+  finally{clearTimeout(tm)}
 }
+const telegram=text=>{const t=process.env.TELEGRAM_BOT_TOKEN,c=process.env.TELEGRAM_CHAT_ID;if(!t||!c)return
+  return post(`https://api.telegram.org/bot${t}/sendMessage`,{chat_id:c,text},'telegram')}
+const zalo=text=>{   // Zalo Bot Platform: POST https://bot-api.zaloplatforms.com/bot<TOKEN>/sendMessage, tối đa 2000 ký tự mỗi tin
+  const t=process.env.ZALO_BOT_TOKEN,ids=String(process.env.ZALO_CHAT_ID||'').split(',').map(x=>x.trim()).filter(Boolean)
+  if(!t||!ids.length)return
+  return Promise.all(ids.map(id=>post(`https://bot-api.zaloplatforms.com/bot${t}/sendMessage`,{chat_id:id,text:String(text).slice(0,2000)},'zalo')))
+}
+export async function notify(text){await Promise.all([telegram(text),zalo(text)])}
 // tạo đơn thật (trạng thái đã thanh toán) + báo Telegram. Gọi lại nhiều lần với cùng mã đơn vẫn chỉ tạo 1 đơn
 export async function createPaidOrder(s,{code,name,phone,address,note,total,lines,status='paid',shipping_fee_vnd=0}){
   const {data:ex}=await s.from('orders').select('code,total_vnd').eq('code',code).maybeSingle()
