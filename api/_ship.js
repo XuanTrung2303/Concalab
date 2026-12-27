@@ -1,7 +1,7 @@
 // Tính phí vận chuyển. Quy tắc:
 //  - Trong Đà Nẵng: tính theo km đường đi từ đường Đống Đa. Dưới 5km miễn phí; từ 5km trở lên: mỗi km vượt 5km là 6.000đ (8km = 18.000đ).
 //  - Ngoài Đà Nẵng: đồng giá 30.000đ.
-const FREE_KM=5,PER_KM=6000,OUT_FEE=30000
+const FREE_KM=5,PER_KM=4000,OUT_FEE=15000
 const fmt=n=>Number(n).toLocaleString('vi-VN')+'đ'
 const fallbackFee=()=>Number(process.env.SHIP_FALLBACK_FEE)||OUT_FEE
 const BOX={lat:[14.9,16.4],lng:[107.5,109.0]}   // khung toạ độ của Đà Nẵng (gồm cả khu vực Quảng Nam cũ) để loại kết quả tìm sai chỗ
