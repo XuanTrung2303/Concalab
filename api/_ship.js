@@ -4,7 +4,7 @@
 const FREE_KM=5,PER_KM=4000,OUT_FEE=15000
 const fmt=n=>Number(n).toLocaleString('vi-VN')+'đ'
 const fallbackFee=()=>Number(process.env.SHIP_FALLBACK_FEE)||OUT_FEE
-const BOX={lat:[14.9,16.4],lng:[107.5,109.0]}   // khung toạ độ của Đà Nẵng (gồm cả khu vực Quảng Nam cũ) để loại kết quả tìm sai chỗ
+const BOX={lat:[14.9,16.4],lng:[107.5,109.0]}  // khung toạ độ của Đà Nẵng (gồm cả khu vực Quảng Nam cũ) để loại kết quả tìm sai chỗ
 const cache=new Map()
 async function goong(path,params){
   const u=new URL('https://rsapi.goong.io/'+path)

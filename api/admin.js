@@ -1,5 +1,5 @@
 import {db,body,limited} from './_lib.js'
-const PF=['slug','name','category','description','price_vnd','size_mm','material','badge','content_html','image_url','images','is_active','in_stock','price_contact','is_featured','sort_order']
+const PF=['slug','name','category','description','price_vnd','size_mm','material','badge','content_html','image_url','images','is_active','in_stock','price_contact','is_featured','model_url','sort_order']
 const PRICE_ST=['paid','shipping','done']   // từ "Đã thanh toán" (khách đã chuyển khoản) trở đi thì phải có giá để tính doanh thu
 const PRICE_EDIT=['accepted','paid','shipping','done']   // các trạng thái được phép sửa giá (đơn Khách đồng ý có giá cũ vẫn sửa được)
 const money=v=>{const n=Number(v);return Number.isInteger(n)&&n>0&&n<=2e9?n:null}
@@ -65,6 +65,12 @@ export default async function handler(req,res){
         if('images' in p){const im=cleanImgs(p.images);if(!im)return E(res,'Mỗi sản phẩm tối đa 10 ảnh hợp lệ');p.images=im;p.image_url=im[0]||null}   // ảnh đầu tiên là ảnh bìa
         if((b.product.colors||[]).some(c=>Array.isArray(c.images)&&cleanImgs(c.images)===null))return E(res,'Mỗi màu tối đa 10 ảnh hợp lệ')   // kiểm tra trước khi ghi để không lưu dở
         if('is_featured' in p)p.is_featured=!!p.is_featured
+        if('model_url' in p){   // link model chỉ lưu và hiển thị trong admin; để trống thì xóa link
+          const mv=String(p.model_url||'').trim()
+          if(!mv)p.model_url=null
+          else try{const u=new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(mv)?mv:'https://'+mv);if(!/^https?:$/.test(u.protocol)||mv.length>500)throw 0;p.model_url=u.href}
+          catch{return E(res,'Link model không hợp lệ (phải là link http hoặc https)')}
+        }
         if('price_contact' in p){p.price_contact=!!p.price_contact;if(p.price_contact)p.price_vnd=0}   // giá liên hệ thì lưu giá 0
         if(!String(p.name||'').trim()||!Number.isInteger(p.price_vnd)||p.price_vnd<0)return E(res,'Tên và giá (số nguyên ≥ 0) là bắt buộc')
         if(String(p.content_html||'').length>300000)return E(res,'Mô tả chi tiết quá dài')
@@ -72,12 +78,14 @@ export default async function handler(req,res){
         await s.from('categories').upsert({name:p.category},{onConflict:'name',ignoreDuplicates:true})   // đảm bảo danh mục có trong bảng
         p.slug=slug(p.slug||p.name)||'sp'
         if(!b.product.id)p.slug+='-'+Math.random().toString(36).slice(2,6)
-        const q=b.product.id?s.from('products').update(p).eq('id',b.product.id):s.from('products').insert(p)
-        const {data,error}=await q.select('id').single();if(error)return E(res,error.message)
+        const save=pp=>(b.product.id?s.from('products').update(pp).eq('id',b.product.id):s.from('products').insert(pp)).select('id').single()
+        let {data,error}=await save(p),warning
+        if(error&&'model_url' in p&&/model_url/.test(error.message||'')){const {model_url,...rest}=p;({data,error}=await save(rest));warning='Chưa chạy file SQL 023 nên link model chưa được lưu'}
+        if(error)return E(res,error.message)
         await s.from('product_colors').delete().eq('product_id',data.id)
         const cs=(b.product.colors||[]).filter(c=>c.name).map((c,i)=>{const im=(Array.isArray(c.images)&&c.images.length?cleanImgs(c.images):null)||(c.image_url?[c.image_url]:[]);return {product_id:data.id,name:c.name,hex:c.hex,images:im,image_url:im[0]||null,position:i}})
         if(cs.length)await s.from('product_colors').insert(cs)
-        return res.json({id:data.id})}
+        return res.json({id:data.id,warning})}
       case 'product.delete':await s.from('products').delete().eq('id',b.id);return res.json({})
       case 'upload':{
         const m=/^data:image\/(jpeg|png|webp);base64,(.+)$/.exec(b.data||'');if(!m)return E(res,'Ảnh không hợp lệ')

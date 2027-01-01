@@ -64,11 +64,11 @@
    <div class="grid">
     <div class="card pcard" v-for="p in products" :key="p.id">
      <img v-if="p.image_url" :src="p.image_url" class="pimg2" alt="" loading="lazy" decoding="async"><div v-else class="pimg2 ph">3D</div>
-     <div class="gr"><b>{{p.name}}<svg v-if="p.is_featured" class="fstar" viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-label="Sản phẩm nổi bật"><title>Sản phẩm nổi bật</title><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg></b><small>{{p.category}} · {{p.price_contact?'Giá liên hệ':vnd(p.price_vnd)}} · {{p.is_active?'Đang bán':'Đã ẩn'}}{{p.in_stock===false?' · Hết hàng':''}} · {{p.hot_clicks||0}} lượt xem (30 ngày)</small></div>
+     <div class="gr"><b>{{p.name}}<svg v-if="p.is_featured" class="fstar" viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-label="Sản phẩm nổi bật"><title>Sản phẩm nổi bật</title><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg></b><small>{{p.category}} · {{p.price_contact?'Giá liên hệ':vnd(p.price_vnd)}} · {{p.is_active?'Đang bán':'Đã ẩn'}}{{p.in_stock===false?' · Hết hàng':''}} · {{p.hot_clicks||0}} lượt xem (30 ngày)</small><a v-if="p.model_url" class="mlink" :href="p.model_url" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.1 0l3-3a5 5 0 0 0-7.1-7.1l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.1 0l-3 3a5 5 0 0 0 7.1 7.1l1.7-1.7"/></svg> Link model</a></div>
      <div class="acts"><button class="btn s b-edit" @click="edit(p)">Sửa</button><button class="btn s b-del" @click="del=p;dd.showModal()">Xóa</button></div>
     </div>
    </div>
-   <nav class="pager" v-if="pages('products')>1"><button :disabled="pg.products<=1" @click="goPg('products',pg.products-1)" aria-label="Trang trước">‹</button><button v-for="n in pages('products')" :key="n" :class="{on:n==pg.products}" @click="goPg('products',n)">{{n}}</button><button :disabled="pg.products>=pages('products')" @click="goPg('products',pg.products+1)" aria-label="Trang sau">›</button></nav>
+   <nav class="pager" v-if="pages('products')>1"><button :disabled="pg.products<=1" @click="goPg('products',pg.products-1)" aria-label="Trang trước">‹</button><template v-for="(n,i) in pageList(pg.products,pages('products'))" :key="i"><span v-if="n==='…'" class="pgd" aria-hidden="true">…</span><button v-else :class="{on:n==pg.products}" @click="goPg('products',n)">{{n}}</button></template><button :disabled="pg.products>=pages('products')" @click="goPg('products',pg.products+1)" aria-label="Trang sau">›</button></nav>
    <p class="empty" v-if="loading&&!products.length">Đang tải…</p>
    <p class="empty" v-if="!loading&&!products.length">{{search.products?'Không tìm thấy kết quả phù hợp.':'Chưa có sản phẩm.'}}</p>
   </section>
@@ -105,7 +105,7 @@
     <b class="tot">Tổng: {{vnd(o.total_vnd)}}</b>
    </div>
    </div>
-   <nav class="pager" v-if="pages('orders')>1"><button :disabled="pg.orders<=1" @click="goPg('orders',pg.orders-1)" aria-label="Trang trước">‹</button><button v-for="n in pages('orders')" :key="n" :class="{on:n==pg.orders}" @click="goPg('orders',n)">{{n}}</button><button :disabled="pg.orders>=pages('orders')" @click="goPg('orders',pg.orders+1)" aria-label="Trang sau">›</button></nav>
+   <nav class="pager" v-if="pages('orders')>1"><button :disabled="pg.orders<=1" @click="goPg('orders',pg.orders-1)" aria-label="Trang trước">‹</button><template v-for="(n,i) in pageList(pg.orders,pages('orders'))" :key="i"><span v-if="n==='…'" class="pgd" aria-hidden="true">…</span><button v-else :class="{on:n==pg.orders}" @click="goPg('orders',n)">{{n}}</button></template><button :disabled="pg.orders>=pages('orders')" @click="goPg('orders',pg.orders+1)" aria-label="Trang sau">›</button></nav>
    <p class="empty" v-if="loading&&!orders.length">Đang tải…</p>
    <p class="empty" v-if="!loading&&!orders.length">{{search.orders?'Không tìm thấy kết quả phù hợp.':'Chưa có đơn hàng.'}}</p>
   </section>
@@ -121,7 +121,7 @@
     <div v-if="q.file_path"><button class="btn s o" @click="dlFile(q)">📎 Tải file đính kèm</button></div>
    </div>
    </div>
-   <nav class="pager" v-if="pages('quotes')>1"><button :disabled="pg.quotes<=1" @click="goPg('quotes',pg.quotes-1)" aria-label="Trang trước">‹</button><button v-for="n in pages('quotes')" :key="n" :class="{on:n==pg.quotes}" @click="goPg('quotes',n)">{{n}}</button><button :disabled="pg.quotes>=pages('quotes')" @click="goPg('quotes',pg.quotes+1)" aria-label="Trang sau">›</button></nav>
+   <nav class="pager" v-if="pages('quotes')>1"><button :disabled="pg.quotes<=1" @click="goPg('quotes',pg.quotes-1)" aria-label="Trang trước">‹</button><template v-for="(n,i) in pageList(pg.quotes,pages('quotes'))" :key="i"><span v-if="n==='…'" class="pgd" aria-hidden="true">…</span><button v-else :class="{on:n==pg.quotes}" @click="goPg('quotes',n)">{{n}}</button></template><button :disabled="pg.quotes>=pages('quotes')" @click="goPg('quotes',pg.quotes+1)" aria-label="Trang sau">›</button></nav>
    <p class="empty" v-if="loading&&!quotes.length">Đang tải…</p>
    <p class="empty" v-if="!loading&&!quotes.length">{{search.quotes?'Không tìm thấy kết quả phù hợp.':'Chưa có yêu cầu.'}}</p>
   </section>
@@ -148,7 +148,7 @@
      <div class="acts" v-if="!isSLocked(s)"><button class="btn s b-edit" @click="sEdit(s)">Sửa thông tin</button><button v-if="canAmounts(s)" class="btn s o" @click="sAsk(s,'amounts')">Sửa số tiền</button></div>
     </div>
    </div>
-   <nav class="pager" v-if="pages('social')>1"><button :disabled="pg.social<=1" @click="goPg('social',pg.social-1)" aria-label="Trang trước">‹</button><button v-for="n in pages('social')" :key="n" :class="{on:n==pg.social}" @click="goPg('social',n)">{{n}}</button><button :disabled="pg.social>=pages('social')" @click="goPg('social',pg.social+1)" aria-label="Trang sau">›</button></nav>
+   <nav class="pager" v-if="pages('social')>1"><button :disabled="pg.social<=1" @click="goPg('social',pg.social-1)" aria-label="Trang trước">‹</button><template v-for="(n,i) in pageList(pg.social,pages('social'))" :key="i"><span v-if="n==='…'" class="pgd" aria-hidden="true">…</span><button v-else :class="{on:n==pg.social}" @click="goPg('social',n)">{{n}}</button></template><button :disabled="pg.social>=pages('social')" @click="goPg('social',pg.social+1)" aria-label="Trang sau">›</button></nav>
    <p class="empty" v-if="loading&&!social.length">Đang tải…</p>
    <p class="empty" v-if="!loading&&!social.length">{{search.social?'Không tìm thấy kết quả phù hợp.':'Chưa có đơn Social nào. Bấm “+ Thêm đơn Social” để nhập.'}}</p>
   </section>
@@ -168,7 +168,7 @@
      <div class="acts"><button class="btn s b-del" @click="rvDel=r;rdd.showModal()">Xóa bình luận</button></div>
     </div>
    </div>
-   <nav class="pager" v-if="pages('reviews')>1"><button :disabled="pg.reviews<=1" @click="goPg('reviews',pg.reviews-1)" aria-label="Trang trước">‹</button><button v-for="n in pages('reviews')" :key="n" :class="{on:n==pg.reviews}" @click="goPg('reviews',n)">{{n}}</button><button :disabled="pg.reviews>=pages('reviews')" @click="goPg('reviews',pg.reviews+1)" aria-label="Trang sau">›</button></nav>
+   <nav class="pager" v-if="pages('reviews')>1"><button :disabled="pg.reviews<=1" @click="goPg('reviews',pg.reviews-1)" aria-label="Trang trước">‹</button><template v-for="(n,i) in pageList(pg.reviews,pages('reviews'))" :key="i"><span v-if="n==='…'" class="pgd" aria-hidden="true">…</span><button v-else :class="{on:n==pg.reviews}" @click="goPg('reviews',n)">{{n}}</button></template><button :disabled="pg.reviews>=pages('reviews')" @click="goPg('reviews',pg.reviews+1)" aria-label="Trang sau">›</button></nav>
    <p class="empty" v-if="loading&&!reviews.length">Đang tải…</p>
    <p class="empty" v-if="!loading&&!reviews.length">{{(search.reviews||rvStar)?'Không có bình luận phù hợp.':'Chưa có bình luận nào.'}}</p>
   </section>
@@ -216,6 +216,7 @@
    <div class="qwrap"><div ref="qEl"></div></div>
    <div class="f2"><label>Kích thước (mm), ví dụ 110 × 110<input v-model="f.size_mm"></label><label>Vật liệu<input v-model="f.material"></label></div>
    <label>Nhãn (Bán chạy, Còn hàng…)<input v-model="f.badge"></label>
+   <label>Link model sản phẩm (file 3D, chỉ hiển thị trong admin)<input v-model="f.model_url" inputmode="url" maxlength="500" placeholder="https://www.printables.com/model/…"><small style="color:var(--mut)">Khách hàng không nhìn thấy link này trên trang chủ.</small></label>
    <div class="lbl">Màu mặc định (dùng ảnh chính ở trên)</div>
    <div class="crow"><input v-model="f.colors[0].name" placeholder="Tên màu mặc định" required><input type="color" v-model="f.colors[0].hex"></div>
    <div class="lbl">Màu sắc phụ (ảnh không bắt buộc, không có ảnh thì dùng ảnh chính)</div>
@@ -529,6 +530,20 @@ const doDelRv=()=>run(async()=>{await api('review.delete',{id:rvDel.value.id});r
 const iv=ref(null),ivList=ref([]),ivI=ref(0)   // xem từng hình ảnh một
 function openIv(list,i){ivList.value=list;ivI.value=i;iv.value.showModal()}
 const ivGo=d=>{const n=ivList.value.length;if(n)ivI.value=(ivI.value+d+n)%n}
+// PAGES-BEGIN
+// Danh sách số trang rút gọn: từ 5 trang trở lên thì hiện 3 trang đầu, dấu "…", rồi trang cuối (VD: 1 2 3 … 14).
+// Đang ở giữa thì hiện thêm trang hiện tại và hai bên; đang ở cuối thì hiện 3 trang cuối.
+function pageList(c,n){
+  if(n<=4)return Array.from({length:n},(_,i)=>i+1)
+  let a
+  if(c<=3)a=[1,2,3,'…',n]
+  else if(c>=n-2)a=[1,'…',n-2,n-1,n]
+  else a=[1,'…',c-1,c,c+1,'…',n]
+  const out=[]   // dấu "…" mà chỉ che đúng 1 trang thì hiện luôn trang đó cho gọn
+  a.forEach((v,i)=>{if(v==='…'&&a[i-1]+2===a[i+1])out.push(a[i-1]+1);else out.push(v)})
+  return out
+}
+// PAGES-END
 const tabs=[['overview','Tổng quan'],['products','Sản phẩm'],['categories','Danh mục'],['orders','Đơn hàng'],['quotes','Đơn theo yêu cầu'],['social','Đơn hàng Social'],['reviews','Bình luận']]
 const vnd=n=>Number(n).toLocaleString('vi-VN')+'đ',dt=d=>new Date(d).toLocaleString('vi-VN')
 const tok=ref(localStorage.getItem('cc-at')||''),em=ref(''),pw=ref(''),msg=ref(''),busy=ref(false),tab=ref('products')
@@ -569,8 +584,8 @@ const nm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/�
 const catsShown=computed(()=>{const k=nm(search.categories.trim());return k?cats.value.filter(c=>nm(c.name).includes(k)):cats.value})
 function goPg(k,n){n=Math.max(1,Math.min(n,pages(k)));if(n===pg[k])return;pg[k]=n;load(k,n);window.scrollTo({top:0,behavior:'smooth'})}
 async function go(t){tab.value=t;if(!tok.value)return;if(L[t])load(t,pg[t]);if(t=='categories')loadCats();if(t=='overview')loadStats()}
-function edit(p){f.value=p?{...p,images:imgsOf(p),colors:[...p.product_colors].sort((a,b)=>a.position-b.position).map(c=>({name:c.name,hex:c.hex,image_url:c.image_url||'',images:imgsOf(c)}))}:{name:'',category:'',description:'',price_vnd:0,size_mm:'',material:'PLA',badge:'',image_url:'',images:[],is_active:true,in_stock:true,price_contact:false,is_featured:false,sort_order:total.products+1,colors:[{name:'Xanh cyan',hex:'#00bcd4',image_url:'',images:[]}]};if(!f.value.colors.length)f.value.colors.push({name:'',hex:'#00bcd4',image_url:'',images:[]});pf.value.showModal();mountEditor(f.value.content_html)}
-const saveP=()=>run(async()=>{syncContent();if(f.value.price_contact)f.value.price_vnd=0;f.value.image_url=(f.value.images&&f.value.images[0])||'';f.value.colors.forEach(c=>{c.image_url=(c.images&&c.images[0])||''});const isNew=!f.value.id;await api('product.save',{product:f.value});pf.value.close();toast('Đã lưu sản phẩm');cache.clear();bumpStore();if(isNew){pg.products=1;search.products=''}go('products')})   // sản phẩm mới nằm ở trang 1
+function edit(p){f.value=p?{...p,images:imgsOf(p),colors:[...p.product_colors].sort((a,b)=>a.position-b.position).map(c=>({name:c.name,hex:c.hex,image_url:c.image_url||'',images:imgsOf(c)}))}:{name:'',category:'',description:'',price_vnd:0,size_mm:'',material:'PLA',badge:'',image_url:'',images:[],is_active:true,in_stock:true,price_contact:false,is_featured:false,model_url:'',sort_order:total.products+1,colors:[{name:'Xanh cyan',hex:'#00bcd4',image_url:'',images:[]}]};if(!f.value.colors.length)f.value.colors.push({name:'',hex:'#00bcd4',image_url:'',images:[]});pf.value.showModal();mountEditor(f.value.content_html)}
+const saveP=()=>run(async()=>{syncContent();if(f.value.price_contact)f.value.price_vnd=0;f.value.image_url=(f.value.images&&f.value.images[0])||'';f.value.colors.forEach(c=>{c.image_url=(c.images&&c.images[0])||''});const isNew=!f.value.id;const sj=await api('product.save',{product:f.value});pf.value.close();toast(sj.warning||'Đã lưu sản phẩm');cache.clear();bumpStore();if(isNew){pg.products=1;search.products=''}go('products')})   // sản phẩm mới nằm ở trang 1
 const doDel=()=>run(async()=>{await api('product.delete',{id:del.value.id});dd.value.close();toast('Đã xóa');cache.clear();bumpStore();go('products')})
 const LOCK={order:['done','cancelled'],quote:['done','rejected']}   // trạng thái cuối: khóa đơn
 const isLocked=(k,o)=>LOCK[k].includes(o.status)
@@ -655,6 +670,7 @@ select{font:500 14px Outfit,system-ui,sans-serif;padding:8px 10px;border-radius:
 .acts{display:flex;gap:8px}.acts .btn{flex:1}
 .pager{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:6px}
 .pager button{min-width:40px;height:40px;padding:0 12px;border-radius:999px;border:1px solid var(--bd);background:var(--stage);color:var(--ink);font:600 15px Outfit,system-ui,sans-serif;cursor:pointer}
+.pager .pgd{min-width:30px;height:40px;display:inline-grid;place-items:center;color:var(--mut);font-weight:700;letter-spacing:.05em;user-select:none}
 .pager button.on{background:var(--lc);border-color:var(--lc);color:#fff}
 .pager button:disabled{opacity:.4;cursor:default}
 @media(max-width:1000px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -800,4 +816,6 @@ select.st option{background:var(--stage);font-weight:600}
 .ivp{left:6px}.ivn{right:6px}
 .ivc{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);padding:3px 12px;border-radius:99px;background:rgba(0,0,0,.6);color:#fff;font-size:13px;font-weight:600}
 .qcontact a{color:var(--lc);overflow-wrap:anywhere}
+.mlink{display:inline-flex;align-items:center;gap:6px;margin-top:4px;color:var(--lc);font-size:13px;font-weight:600;text-decoration:none}
+.mlink:hover{text-decoration:underline}
 </style>

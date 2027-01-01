@@ -58,7 +58,7 @@
   </div>
   <nav class="pgn" v-if="pageCount>1" aria-label="Phân trang sản phẩm">
    <button :disabled="page<=1" @click="goPage(page-1)" aria-label="Trang trước"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
-   <button v-for="n in pageCount" :key="n" :class="{on:n==page}" :aria-current="n==page?'page':null" @click="goPage(n)">{{n}}</button>
+   <template v-for="(n,i) in pageItems" :key="i"><span v-if="n==='…'" class="pgd" aria-hidden="true">…</span><button v-else :class="{on:n==page}" :aria-current="n==page?'page':null" @click="goPage(n)">{{n}}</button></template>
    <button :disabled="page>=pageCount" @click="goPage(page+1)" aria-label="Trang sau"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
   </nav>
  </div>
@@ -99,7 +99,7 @@
  </div>
 
  <div class="band"><div><h2>Có ý tưởng rồi?</h2><p>Gửi cho Con Cá Lab, biến nó thành sản phẩm thật.</p></div><a class="btn w" href="#custom">Báo giá ngay</a></div>
- <div class="ct" id="lien-he"><span class="lg fl" role="img" aria-label="Con Cá Lab"><i class="n"></i><i class="c"></i></span>Zalo 09xx xxx xxx · concalab@gmail.com · Đống Đa, Hải Châu, Đà Nẵng<br>© 2026 · In 3D từng lớp, làm nên ý tưởng</div>
+ <div class="ct" id="lien-he"><span class="lg fl" role="img" aria-label="Con Cá Lab"><i class="n"></i><i class="c"></i></span>Zalo 09xx xxx xxx · hello@concalab.vn · Hội An, Đà Nẵng<br>© 2026 · In 3D từng lớp, làm nên ý tưởng</div>
 </div>
 
 <dialog ref="pd" class="pdd" aria-label="Chi tiết sản phẩm" @click.self="pd.close()">
@@ -294,6 +294,21 @@ watch(()=>cats.value.length,()=>nextTick(chipThumb))
 const PER=8,page=ref(1)   // 8 sản phẩm mỗi trang, áp dụng cho "Tất cả" và từng danh mục
 const pageCount=computed(()=>Math.max(1,Math.ceil(shown.value.length/PER)))
 const paged=computed(()=>{const c=Math.min(page.value,pageCount.value);return shown.value.slice((c-1)*PER,c*PER)})
+// PAGES-BEGIN
+// Danh sách số trang rút gọn: từ 5 trang trở lên thì hiện 3 trang đầu, dấu "…", rồi trang cuối (VD: 1 2 3 … 14).
+// Đang ở giữa thì hiện thêm trang hiện tại và hai bên; đang ở cuối thì hiện 3 trang cuối.
+function pageList(c,n){
+  if(n<=4)return Array.from({length:n},(_,i)=>i+1)
+  let a
+  if(c<=3)a=[1,2,3,'…',n]
+  else if(c>=n-2)a=[1,'…',n-2,n-1,n]
+  else a=[1,'…',c-1,c,c+1,'…',n]
+  const out=[]   // dấu "…" mà chỉ che đúng 1 trang thì hiện luôn trang đó cho gọn
+  a.forEach((v,i)=>{if(v==='…'&&a[i-1]+2===a[i+1])out.push(a[i-1]+1);else out.push(v)})
+  return out
+}
+// PAGES-END
+const pageItems=computed(()=>pageList(Math.min(page.value,pageCount.value),pageCount.value))
 function goPage(n){n=Math.max(1,Math.min(n,pageCount.value));if(n===page.value)return;page.value=n;const el=document.getElementById('shop');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})}
 let sx=0,sy=0   // vuốt ngang: trái = trang sau, phải = trang trước
 const ts=e=>{const t=e.touches[0];sx=t.clientX;sy=t.clientY}
@@ -557,6 +572,7 @@ onMounted(async()=>{
 #shop{scroll-margin-top:90px}
 .pgn{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin:26px 0 4px}
 .pgn button{min-width:42px;height:42px;padding:0 14px;border-radius:999px;border:1px solid var(--bd);background:transparent;color:var(--ink);font:600 15px Outfit,system-ui,sans-serif;cursor:pointer}
+.pgd{min-width:30px;height:42px;display:inline-grid;place-items:center;color:var(--mut);font-weight:700;letter-spacing:.05em;user-select:none}
 .pgn button.on{background:var(--ink);color:var(--stage);border-color:var(--ink)}
 .pgn button:disabled{opacity:.4;cursor:default}
 .ctrack{position:relative;height:4px;border-radius:99px;background:var(--bd)}
